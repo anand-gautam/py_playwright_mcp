@@ -1,0 +1,215 @@
+# Sauce Demo — Login Page Test Cases and Gherkin Scenarios
+
+Scope: Login page at https://www.saucedemo.com/
+Assumptions:
+- Use sample accounts: `standard_user`, `locked_out_user`, `problem_user`, `performance_glitch_user`.
+- Password for sample accounts: `secret_sauce`.
+- Expected error messages taken from the live site/common knowledge (may be validated against the site in automation).
+
+---
+
+Test Cases (ID, Title, Precondition, Steps, Expected Result, Priority, Data Variants)
+
+TC-001 | Login - Successful (standard_user)
+Precondition: Browser at https://www.saucedemo.com/ and app reachable.
+Steps:
+  1. Enter username: `standard_user`.
+  2. Enter password: `secret_sauce`.
+  3. Click the "Login" button.
+Expected Result: User is navigated to the products inventory page (URL contains `/inventory.html`) and product list is visible.
+Priority: High
+Data variants: `standard_user` / `performance_glitch_user` (may be slow), `problem_user` (UI issues).
+
+TC-002 | Login - Locked out user
+Precondition: Same as above.
+Steps:
+  1. Enter username: `locked_out_user`.
+  2. Enter password: `secret_sauce`.
+  3. Click "Login".
+Expected Result: Login fails. Error message shown: "Epic sadface: Sorry, this user has been locked out." or similar. No navigation to inventory page.
+Priority: High
+Data variants: locked_out_user only.
+
+TC-003 | Login - Empty username and password
+Precondition: At login page.
+Steps:
+  1. Leave username blank.
+  2. Leave password blank.
+  3. Click "Login".
+Expected Result: Error message shown, e.g., "Epic sadface: Username is required" or site-specific message. No navigation.
+Priority: High
+Data variants: username blank, password blank, both blank.
+
+TC-004 | Login - Empty username
+Steps:
+  1. Leave username blank.
+  2. Enter password `secret_sauce`.
+  3. Click "Login".
+Expected Result: Error message shown: "Epic sadface: Username is required". No navigation.
+Priority: High
+
+TC-005 | Login - Empty password
+Steps:
+  1. Enter username `standard_user`.
+  2. Leave password blank.
+  3. Click "Login".
+Expected Result: Error message shown: "Epic sadface: Password is required". No navigation.
+Priority: High
+
+TC-006 | Login - Invalid credentials
+Steps:
+  1. Enter username: `invalid_user`.
+  2. Enter password: `wrong_password`.
+  3. Click "Login".
+Expected Result: Error message shown: "Epic sadface: Username and password do not match any user in this service" (or similar). No navigation.
+Priority: High
+Data variants: wrong username, wrong password, both wrong.
+
+TC-007 | Login - Leading/trailing whitespace in username/password
+Steps:
+  1. Enter username: ` standard_user ` (with spaces).
+  2. Enter password: ` secret_sauce ` (with spaces).
+  3. Click "Login".
+Expected Result: Application trims whitespace and allows login OR shows invalid credentials depending on implementation — expected: successful login (trim) for better UX; note as implementation-dependent.
+Priority: Medium
+
+TC-008 | Login - Long input values
+Steps:
+  1. Enter a 1000+ char username.
+  2. Enter a 1000+ char password.
+  3. Click "Login".
+Expected Result: Application should not crash. It should either show invalid credentials or handle input gracefully. No injection/exposure.
+Priority: Medium
+
+TC-009 | Password masking (UI)
+Steps:
+  1. On login page, inspect password field while typing.
+Expected Result: Password characters are masked (e.g., bullets). Optionally, if a show/hide toggle exists, it toggles visibility.
+Priority: Low
+
+TC-010 | SQL/Command Injection attempt in username/password fields
+Steps:
+  1. Enter username: `'; DROP TABLE users;--`.
+  2. Enter password: `secret_sauce`.
+  3. Click "Login".
+Expected Result: Input is treated as literal string, application returns invalid credentials and does not execute injection. No data loss or error.
+Priority: High
+
+TC-011 | UI Element Presence and Accessibility
+Steps:
+  1. Load login page.
+  2. Verify presence of username field, password field, login button, and error message container.
+Expected Result: All named elements are present and labeled; tab order works; form is usable via keyboard.
+Priority: Medium
+
+TC-012 | Login - Special characters in username/password
+Steps:
+  1. Enter username with special characters: `user!@#$%^&*()`.
+  2. Enter password with special characters.
+  3. Click "Login".
+Expected Result: Application handles special characters without errors (returns invalid credentials or logs in if matched). No crash.
+Priority: Medium
+
+TC-013 | Rate limiting / repeated failed attempts (basic check)
+Steps:
+  1. Repeatedly submit invalid credentials (e.g., 10 times).
+Expected Result: Application should not crash; ideally should show consistent error messages and may implement rate-limiting or temporary blocking. Note: Sauce Demo is a demo site and may not have rate-limiting; this test checks stability.
+Priority: Low
+
+---
+
+Gherkin Feature: Sauce Demo Login
+
+Feature: Sauce Demo Login
+  As a user of the Sauce Demo site
+  I want to authenticate using the login page
+  So that I can access the inventory when authorized
+
+  Background:
+    Given the login page is displayed
+
+  Scenario: Successful login with standard_user
+    Given the login page is displayed
+    When I enter username "standard_user"
+    And I enter password "secret_sauce"
+    And I click the "Login" button
+    Then I should be redirected to the inventory page
+    And I should see the product list
+
+  Scenario: Locked out user cannot login
+    Given the login page is displayed
+    When I enter username "locked_out_user"
+    And I enter password "secret_sauce"
+    And I click the "Login" button
+    Then I should remain on the login page
+    And I should see an error message containing "locked out"
+
+  Scenario Outline: Invalid credentials
+    Given the login page is displayed
+    When I enter username "<username>"
+    And I enter password "<password>"
+    And I click the "Login" button
+    Then I should remain on the login page
+    And I should see an error message containing "do not match any user"
+
+    Examples:
+      | username     | password      |
+      | invalid_user | wrong_pass    |
+      | standard_user| wrong_pass    |
+      | invalid_user | secret_sauce  |
+
+  Scenario: Empty username and password
+    Given the login page is displayed
+    When I leave the username blank
+    And I leave the password blank
+    And I click the "Login" button
+    Then I should see an error message indicating username is required
+
+  Scenario: Empty username
+    Given the login page is displayed
+    When I leave the username blank
+    And I enter password "secret_sauce"
+    And I click the "Login" button
+    Then I should see an error message indicating username is required
+
+  Scenario: Empty password
+    Given the login page is displayed
+    When I enter username "standard_user"
+    And I leave the password blank
+    And I click the "Login" button
+    Then I should see an error message indicating password is required
+
+  Scenario: Password is masked
+    Given the login page is displayed
+    When I inspect the password field
+    Then the password input should mask typed characters
+
+  Scenario: SQL injection attempt is rejected
+    Given the login page is displayed
+    When I enter username "'; DROP TABLE users;--"
+    And I enter password "secret_sauce"
+    And I click the "Login" button
+    Then I should remain on the login page
+    And I should see an error message indicating invalid credentials
+
+  Scenario: Very long input values are handled gracefully
+    Given the login page is displayed
+    When I enter a very long username (1000+ characters)
+    And I enter a very long password (1000+ characters)
+    And I click the "Login" button
+    Then the application should not crash
+    And I should see an appropriate error or invalid credentials message
+
+  Scenario: UI elements are present
+    Given the login page is displayed
+    Then the username field, password field, and login button should be visible and enabled
+
+
+Notes:
+- Use the provided sample accounts for positive tests. `performance_glitch_user` may be slow and should be included in a performance-specific test suite.
+- Test data should be parameterized when used for automation (Examples / data-driven).
+
+---
+
+End of generated_test_cases
+
